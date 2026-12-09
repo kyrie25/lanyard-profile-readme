@@ -19,15 +19,12 @@ const fakeAssets: PreparedCardAssets = {
 };
 
 describe("CardSvg", () => {
-  it.each(["png", "webp"])("renders normalized activity data with a %s nameplate", format => {
+  it("renders normalized activity data with the static nameplate", () => {
     const body = structuredClone(presenceFixture);
     const config = parseCardParameters({ optimized: false, nameplateReflection: "classic" }, body.data);
     const normalized = normalizeCardData(body, config, 1_700_000_065_000);
-    const nameplateAsset = `data:image/${format};base64,nameplate-data` as const;
     const svg = renderToStaticMarkup(
-      <CardSvg
-        context={{ ...normalized, config, assets: { ...fakeAssets, nameplateAsset }, flags: ["Nitro", "House_Bravery"] }}
-      />,
+      <CardSvg context={{ ...normalized, config, assets: fakeAssets, flags: ["Nitro", "House_Bravery"] }} />,
     );
 
     expect(svg).toMatch(/^<svg[^>]+height="200"/);
@@ -37,7 +34,7 @@ describe("CardSvg", () => {
     expect(svg).toContain("data:image/webp;base64,activity-data");
     expect(svg).toContain('alt="Nitro" src="data:image/png;base64,');
     expect(svg).toContain('alt="House_Bravery" src="data:image/webp;base64,');
-    expect(svg.split(`src="${nameplateAsset}"`)).toHaveLength(3);
+    expect(svg.split(`src="${fakeAssets.nameplateAsset}"`)).toHaveLength(3);
     expect(svg).toContain("transform:scaleY(-1)");
     expect(svg).toContain("mask-image:linear-gradient(to top");
     expect(svg).not.toContain("[object Promise]");

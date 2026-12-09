@@ -3,10 +3,19 @@ import { presenceFixture } from "./fixtures/presence";
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderCard } from "@/features/card/server/render-card";
+import type { LanyardTypes } from "@/types/lanyard";
 
 const png = sharp({ create: { width: 4, height: 4, channels: 3, background: "#123456" } })
   .png()
   .toBuffer();
+const nameplate: LanyardTypes.Nameplate = {
+  asset: "nameplates/pearly_waves/1544102714131091496/",
+  label: "Pearly Waves",
+  palette: "cobalt",
+  sku_id: "1544102714131091496",
+  expires_at: null,
+};
+const nameplateUrl = `https://cdn.discordapp.com/assets/collectibles/${nameplate.asset}static.png`;
 
 function mockImageFetch(missingUrl?: string) {
   const fetchImage = vi.fn(async (url: string) =>
@@ -76,6 +85,32 @@ describe("card rendering pipeline", () => {
     expect(svg).not.toContain("User Nameplate");
     expect(svg).not.toContain("background:linear-gradient(90deg");
     expect(fetchImage).toHaveBeenCalledTimes(1);
+  });
+
+  it("embeds the static nameplate PNG in the header and its reflection", async () => {
+    const body = structuredClone(presenceFixture);
+    body.data.discord_user.collectibles = { nameplate };
+    const fetchImage = mockImageFetch();
+
+    const svg = await renderCard(body, { optimized: false });
+
+    const asset = `data:image/png;base64,${(await png).toString("base64")}`;
+    expect(svg).toContain(`src="${asset}" alt="User Nameplate"`);
+    expect(svg.split(`src="${asset}"`)).toHaveLength(3);
+    expect(fetchImage.mock.calls.map(([url]) => url)).toContain(nameplateUrl);
+  });
+
+  it("keeps the nameplate tint but omits its image when the static nameplate is unavailable", async () => {
+    const body = structuredClone(presenceFixture);
+    body.data.discord_user.collectibles = { nameplate };
+    const fetchImage = mockImageFetch(nameplateUrl);
+
+    const svg = await renderCard(body, { optimized: false });
+
+    expect(svg).toContain("background:linear-gradient(90deg");
+    expect(svg).not.toContain("User Nameplate");
+    expect(svg).not.toContain('alt=""');
+    expect(fetchImage.mock.calls.map(([url]) => url)).toContain(nameplateUrl);
   });
 
   it("uses placeholder artwork if Spotify's album image is unavailable", async () => {

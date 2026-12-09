@@ -1,11 +1,11 @@
 allowBuilds:
-  esbuild: true
-  ffmpeg-for-homebridge: true
   sharp: true
   unrs-resolver: true
+minimumReleaseAgeExclude:
+  - vite@8.4.2
 overrides:
-  browserslist: 4.28.7
-  vite: 7.3.7
+  browserslist: 4.29.6
+  vite: 8.4.2
 supportedArchitectures:
   os:
     - win32

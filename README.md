@@ -74,12 +74,7 @@ https://lanyard.kyrie25.dev/api/368399721494216706?gradient=FF597B-FF8A5C&forceG
 
 ### Nameplates
 
-- Nameplates are supported and enabled by default.
-- Use `animatedNameplate=true` to enable animation. The card embeds a looping WebP and falls back to the static nameplate if the animation is unavailable or too large.
-
-```url
-https://lanyard.kyrie25.dev/api/368399721494216706?animatedNameplate=true
-```
+- Nameplates are enabled by default and embedded as static images.
 
 - Use `nameplateReflection=glass` for the default short mirror fade, `nameplateReflection=water` for a rippled reflection, or `nameplateReflection=classic` for the original fade. You can switch between them in the configurator.
 

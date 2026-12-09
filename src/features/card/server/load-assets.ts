@@ -6,7 +6,6 @@ import type { LanyardTypes } from "@/types/lanyard";
 import { fetchUserBanner } from "@/features/card/server/banner-service";
 import { fetchAvatarDecoration, getLargeImage } from "@/features/card/server/discord-assets";
 import { loadImageDataUrl } from "@/features/card/server/image-data";
-import { loadNameplateAsset } from "@/features/card/server/nameplate-service";
 import { Color } from "@/utils/color";
 
 type ActivityAssets = LanyardTypes.Assets;
@@ -87,7 +86,7 @@ export async function loadCardAssets(
     profile?.showDecoration
       ? fetchAvatarDecoration(user, config.animatedDecoration).then(url => (url ? loadImageDataUrl(url) : undefined))
       : undefined,
-    nameplate ? loadNameplateAsset(nameplate, config.animatedNameplate) : undefined,
+    nameplate ? loadImageDataUrl(`https://cdn.discordapp.com/assets/collectibles/${nameplate.asset}static.png`) : undefined,
     emoji?.id
       ? loadImageDataUrl(`https://cdn.discordapp.com/emojis/${emoji.id}.${config.statusExtension}`, 32)
       : undefined,
