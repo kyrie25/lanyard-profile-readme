@@ -21,7 +21,7 @@ function isWorkerRequest(): boolean {
   }
 }
 
-async function runCommand<T>(fallback: T, command: (client: Redis) => Promise<T>): Promise<T> {
+async function runCommand<T>(fallback: T, command: (client: Redis) => Promise<T>, commandTimeout = 2500): Promise<T> {
   const url = process.env.REDIS_URL;
   if (!url) return fallback;
 
@@ -34,7 +34,7 @@ async function runCommand<T>(fallback: T, command: (client: Redis) => Promise<T>
   const client = new Redis(url, {
     lazyConnect: true,
     connectTimeout: 2000,
-    commandTimeout: 2500,
+    commandTimeout,
     enableReadyCheck: false,
     retryStrategy: () => null,
   });
@@ -51,7 +51,7 @@ const redis: RedisStore = {
   set: (key, value, mode, duration) => runCommand<unknown>(null, client => client.set(key, value, mode, duration)),
   setIfAbsent: (key, value, duration) =>
     runCommand<"OK" | null>(null, client => client.set(key, value, "EX", duration, "NX")),
-  hgetBuffer: (key, field) => runCommand(null, client => client.hgetBuffer(key, field)),
+  hgetBuffer: (key, field) => runCommand(null, client => client.hgetBuffer(key, field), 6000),
   hset: (key, field, value) => runCommand(0, client => client.hset(key, field, value)),
   hlen: key => runCommand(0, client => client.hlen(key)),
 };
