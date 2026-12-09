@@ -1,3 +1,4 @@
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import Redis from "ioredis";
 
 export interface RedisStore {
@@ -7,27 +8,47 @@ export interface RedisStore {
   hlen(key: string): Promise<number>;
 }
 
-const fallbackRedis: RedisStore = {
-  async get() {
-    return null;
-  },
-  async set() {
-    return null;
-  },
-  async hset() {
-    return 0;
-  },
-  async hlen() {
-    return 0;
-  },
-};
+let nodeClient: Redis | undefined;
 
-const redis: RedisStore = process.env.REDIS_URL
-  ? new Redis(process.env.REDIS_URL, {
-      connectTimeout: 1000,
-      lazyConnect: false,
-      maxRetriesPerRequest: 1,
-    })
-  : fallbackRedis;
+function isWorkerRequest(): boolean {
+  try {
+    getCloudflareContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function runCommand<T>(fallback: T, command: (client: Redis) => Promise<T>): Promise<T> {
+  const url = process.env.REDIS_URL;
+  if (!url) return fallback;
+
+  if (!isWorkerRequest()) {
+    nodeClient ??= new Redis(url, { connectTimeout: 1000, maxRetriesPerRequest: 1 });
+    return command(nodeClient);
+  }
+
+  // A Worker cannot reuse a TCP socket created by another request.
+  const client = new Redis(url, {
+    lazyConnect: true,
+    connectTimeout: 2000,
+    commandTimeout: 2500,
+    enableReadyCheck: false,
+    retryStrategy: () => null,
+  });
+  client.on("error", () => {});
+  try {
+    return await command(client);
+  } finally {
+    client.disconnect();
+  }
+}
+
+const redis: RedisStore = {
+  get: key => runCommand(null, client => client.get(key)),
+  set: (key, value, mode, duration) => runCommand<unknown>(null, client => client.set(key, value, mode, duration)),
+  hset: (key, field, value) => runCommand(0, client => client.hset(key, field, value)),
+  hlen: key => runCommand(0, client => client.hlen(key)),
+};
 
 export default redis;

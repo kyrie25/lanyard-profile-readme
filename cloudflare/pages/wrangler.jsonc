@@ -1,0 +1,12 @@
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "lanyard-profile-readme-ingress",
+  "compatibility_date": "2026-12-09",
+  "pages_build_output_dir": "./public",
+  "services": [
+    {
+      "binding": "LANYARD",
+      "service": "lanyard-profile-readme"
+    }
+  ]
+}

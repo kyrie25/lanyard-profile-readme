@@ -28,9 +28,14 @@ yarn-error.log*
 # local env files
 .env*.local
 .env
+.dev.vars*
 
 # vercel
 .vercel
+
+# Cloudflare Workers
+/.open-next/
+.wrangler/
 
 # typescript
 *.tsbuildinfo

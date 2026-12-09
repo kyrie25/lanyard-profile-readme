@@ -9,6 +9,9 @@
   "scripts": {
     "dev": "next dev --turbopack -p 3001",
     "build": "next build",
+    "build:worker": "opennextjs-cloudflare build",
+    "preview:worker": "opennextjs-cloudflare preview",
+    "deploy:worker": "opennextjs-cloudflare deploy",
     "start": "next start -p 3001",
     "lint": "eslint .",
     "test": "vitest run",
@@ -18,6 +21,7 @@
   "packageManager": "pnpm@12.28.0+sha512.1dbe73bc3b975a92803cb58b5e65e761ac22e60990e6bc5b5d89b73df616eec74aaee5f83290ddd628fec2988fe869fbfb88117f68a2c86c5d125bdab7321369",
   "dependencies": {
     "@cside.dev/next": "^1.3.0",
+    "@opennextjs/cloudflare": "1.20.20",
     "@radix-ui/react-popover": "^1.3.4",
     "@tailwindcss/postcss": "^4.3.5",
     "clsx": "^2.1.1",
@@ -34,6 +38,7 @@
     "tailwindcss-animate": "^1.0.7"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "5.20261207.1",
     "@types/node": "^26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
@@ -47,6 +52,7 @@
     "prettier-plugin-tailwindcss": "^0.8.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "wrangler": "4.172.1"
   }
 }

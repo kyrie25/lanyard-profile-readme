@@ -1,8 +1,13 @@
 allowBuilds:
+  esbuild: true
   sharp: true
   unrs-resolver: true
+  workerd: true
 minimumReleaseAgeExclude:
   - vite@8.4.2
+  - '@cloudflare/workers-utils@0.63.0'
+  - miniflare@5.20261207.1
+  - wrangler@4.172.1
 overrides:
   browserslist: 4.29.6
   vite: 8.4.2
