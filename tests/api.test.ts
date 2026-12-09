@@ -76,11 +76,21 @@ describe("card API errors", () => {
       "fetch",
       vi.fn(async () => Response.json(presenceFixture)),
     );
-    vi.mocked(renderCard).mockResolvedValue("x".repeat(4_500_001));
+    vi.mocked(renderCard).mockResolvedValue({ svg: "x".repeat(4_500_001), nameplateCache: undefined });
 
     const response = await requestCard();
     expect(response.status).toBe(422);
     expect(await response.json()).toMatchObject({ success: false, data: { response_length: 4_500_001 } });
+  });
+
+  it.each(["MISS", "UNAVAILABLE"] as const)("avoids caching an animation fallback on %s", async nameplateCache => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json(presenceFixture)));
+    vi.mocked(renderCard).mockResolvedValue({ svg: "<svg/>", nameplateCache });
+
+    const response = await requestCard();
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-nameplate-cache")).toBe(nameplateCache);
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 });
 

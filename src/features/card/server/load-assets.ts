@@ -6,6 +6,7 @@ import type { LanyardTypes } from "@/types/lanyard";
 import { fetchUserBanner } from "@/features/card/server/banner-service";
 import { fetchAvatarDecoration, getLargeImage } from "@/features/card/server/discord-assets";
 import { loadImageDataUrl } from "@/features/card/server/image-data";
+import { loadNameplateAsset, type NameplateCacheStatus } from "@/features/card/server/nameplate-service";
 import { Color } from "@/utils/color";
 
 type ActivityAssets = LanyardTypes.Assets;
@@ -45,7 +46,7 @@ async function loadArtwork(url: string | undefined, width: number, fallbackWidth
 export async function loadCardAssets(
   normalized: NormalizedCardData,
   config: ParsedCardConfig,
-): Promise<PreparedCardAssets> {
+): Promise<PreparedCardAssets & { nameplateCache?: NameplateCacheStatus }> {
   const { data, panel, profile } = normalized;
   const user = data.discord_user;
   const { clan, nameplate } = profile ?? {};
@@ -64,7 +65,7 @@ export async function loadCardAssets(
     banner,
     clanBadge,
     avatarDecoration,
-    nameplateAsset,
+    nameplateImage,
     statusEmoji,
     activityArtwork,
     activitySmallImage,
@@ -86,7 +87,7 @@ export async function loadCardAssets(
     profile?.showDecoration
       ? fetchAvatarDecoration(user, config.animatedDecoration).then(url => (url ? loadImageDataUrl(url) : undefined))
       : undefined,
-    nameplate ? loadImageDataUrl(`https://cdn.discordapp.com/assets/collectibles/${nameplate.asset}static.png`) : undefined,
+    nameplate ? loadNameplateAsset(nameplate, config.animatedNameplate) : undefined,
     emoji?.id
       ? loadImageDataUrl(`https://cdn.discordapp.com/emojis/${emoji.id}.${config.statusExtension}`, 32)
       : undefined,
@@ -106,7 +107,8 @@ export async function loadCardAssets(
     nameplateBg: nameplateHex
       ? `linear-gradient(90deg, ${new Color(nameplateHex).toString(0.1)} 0%, ${new Color(nameplateHex).toString(0.4)} 100%)`
       : undefined,
-    nameplateAsset,
+    nameplateAsset: nameplateImage?.src,
+    nameplateCache: nameplateImage?.status,
     statusEmoji,
     activityLargeImage: activityArtwork?.src,
     activitySmallImage,

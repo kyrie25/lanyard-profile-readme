@@ -1,0 +1,58 @@
+on:
+    workflow_dispatch:
+        inputs:
+            sku:
+                description: Discord collectibles-shop SKU of the nameplate video to convert
+                required: true
+                type: string
+
+name: nameplate
+
+permissions:
+    contents: read
+
+concurrency:
+    group: nameplate-${{ inputs.sku }}
+    cancel-in-progress: false
+
+jobs:
+    convert:
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+
+        steps:
+            - name: Checkout project
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+
+            - name: Use Node.js 24
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version: 24.x
+
+            - name: Install pnpm
+              uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+            - name: Ensure FFmpeg
+              run: |
+                  has_codec() {
+                      ffmpeg -hide_banner "$1" 2>/dev/null | grep -w "$2" >/dev/null
+                  }
+
+                  if ! command -v ffmpeg >/dev/null 2>&1 || ! has_codec -decoders libvpx-vp9 || ! has_codec -encoders libwebp_anim; then
+                      sudo apt-get update
+                      sudo apt-get install -y ffmpeg
+                  fi
+
+                  has_codec -decoders libvpx-vp9
+                  has_codec -encoders libwebp_anim
+
+            - name: Install production deps
+              run: pnpm install --prod --frozen-lockfile
+
+            - name: Convert nameplate
+              run: node scripts/convert-nameplate.mjs "$NAMEPLATE_SKU"
+              env:
+                  NAMEPLATE_SKU: ${{ inputs.sku }}
+                  REDIS_URL: ${{ secrets.NAMEPLATE_REDIS_URL }}

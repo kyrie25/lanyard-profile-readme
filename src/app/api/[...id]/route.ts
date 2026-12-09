@@ -39,14 +39,15 @@ export async function GET(request: NextRequest, options: { params: Promise<{ id:
     optimized: request.url.includes("lanyard-profile-readme"),
   };
 
-  let body: string;
+  let card: Awaited<ReturnType<typeof renderCard>>;
   try {
     await trackUser(userId);
-    body = await renderCard(presence, params);
+    card = await renderCard(presence, params);
   } catch (error) {
     console.error("Unable to render Lanyard card", error);
     return errorResponse("The card could not be rendered. Please try again later.", 500);
   }
+  const { svg: body, nameplateCache } = card;
   const responseLength = Buffer.byteLength(body);
 
   if (responseLength > maxCardBytes) {
@@ -66,9 +67,13 @@ export async function GET(request: NextRequest, options: { params: Promise<{ id:
 
   return new Response(body, {
     headers: {
-      "Cache-Control": "public, max-age=60, s-maxage=30, stale-while-revalidate=3600",
+      "Cache-Control":
+        nameplateCache && nameplateCache !== "HIT"
+          ? "no-store"
+          : "public, max-age=60, s-maxage=30, stale-while-revalidate=3600",
       "Content-Type": "image/svg+xml; charset=utf-8",
       "content-security-policy": "default-src 'none'; img-src * data:; style-src 'unsafe-inline'",
+      ...(nameplateCache ? { "X-Nameplate-Cache": nameplateCache } : {}),
     },
   });
 }

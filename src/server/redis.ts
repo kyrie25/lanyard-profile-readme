@@ -4,6 +4,8 @@ import Redis from "ioredis";
 export interface RedisStore {
   get(key: string): Promise<string | null>;
   set(key: string, value: string, mode: "EX", duration: number): Promise<unknown>;
+  setIfAbsent(key: string, value: string, duration: number): Promise<"OK" | null>;
+  hgetBuffer(key: string, field: string): Promise<Buffer | null>;
   hset(key: string, field: string, value: string): Promise<number>;
   hlen(key: string): Promise<number>;
 }
@@ -47,6 +49,9 @@ async function runCommand<T>(fallback: T, command: (client: Redis) => Promise<T>
 const redis: RedisStore = {
   get: key => runCommand(null, client => client.get(key)),
   set: (key, value, mode, duration) => runCommand<unknown>(null, client => client.set(key, value, mode, duration)),
+  setIfAbsent: (key, value, duration) =>
+    runCommand<"OK" | null>(null, client => client.set(key, value, "EX", duration, "NX")),
+  hgetBuffer: (key, field) => runCommand(null, client => client.hgetBuffer(key, field)),
   hset: (key, field, value) => runCommand(0, client => client.hset(key, field, value)),
   hlen: key => runCommand(0, client => client.hlen(key)),
 };

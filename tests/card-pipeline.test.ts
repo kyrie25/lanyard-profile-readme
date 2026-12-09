@@ -2,8 +2,12 @@ import { presenceFixture } from "./fixtures/presence";
 
 import sharp from "sharp";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { renderCard } from "@/features/card/server/render-card";
+import redis from "@/server/redis";
 import type { LanyardTypes } from "@/types/lanyard";
+
+vi.mock("@opennextjs/cloudflare", () => ({ getCloudflareContext: vi.fn() }));
 
 const png = sharp({ create: { width: 4, height: 4, channels: 3, background: "#123456" } })
   .png()
@@ -25,7 +29,12 @@ function mockImageFetch(missingUrl?: string) {
   return fetchImage;
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+  vi.mocked(getCloudflareContext).mockReset();
+});
 
 describe("card rendering pipeline", () => {
   it("shrinks to the profile and skips assets for hidden Spotify, clan, and status", async () => {
@@ -36,7 +45,7 @@ describe("card rendering pipeline", () => {
     body.data.listening_to_spotify = true;
     const fetchImage = mockImageFetch();
 
-    const svg = await renderCard(body, {
+    const { svg } = await renderCard(body, {
       optimized: false,
       hideActivity: "whenNotUsed",
       hideSpotify: "true",
@@ -59,7 +68,7 @@ describe("card rendering pipeline", () => {
     body.data.listening_to_spotify = true;
     const fetchImage = mockImageFetch();
 
-    const svg = await renderCard(body, { optimized: false, hideProfile: "true" });
+    const { svg } = await renderCard(body, { optimized: false, hideProfile: "true" });
 
     expect(svg).toMatch(/^<svg[^>]+height="130"/);
     expect(svg).toContain("Fixture Song");
@@ -73,7 +82,7 @@ describe("card rendering pipeline", () => {
     };
     const fetchImage = mockImageFetch();
 
-    const svg = await renderCard(body, {
+    const { svg } = await renderCard(body, {
       optimized: false,
       hideActivity: "true",
       hideNameplate: "true",
@@ -92,7 +101,7 @@ describe("card rendering pipeline", () => {
     body.data.discord_user.collectibles = { nameplate };
     const fetchImage = mockImageFetch();
 
-    const svg = await renderCard(body, { optimized: false });
+    const { svg } = await renderCard(body, { optimized: false });
 
     const asset = `data:image/png;base64,${(await png).toString("base64")}`;
     expect(svg).toContain(`src="${asset}" alt="User Nameplate"`);
@@ -105,12 +114,41 @@ describe("card rendering pipeline", () => {
     body.data.discord_user.collectibles = { nameplate };
     const fetchImage = mockImageFetch(nameplateUrl);
 
-    const svg = await renderCard(body, { optimized: false });
+    const { svg } = await renderCard(body, { optimized: false });
 
     expect(svg).toContain("background:linear-gradient(90deg");
     expect(svg).not.toContain("User Nameplate");
     expect(svg).not.toContain('alt=""');
     expect(fetchImage.mock.calls.map(([url]) => url)).toContain(nameplateUrl);
+  });
+
+  it("schedules one conversion across cold renders and reuses its cached WebP", async () => {
+    const body = structuredClone(presenceFixture);
+    body.data.discord_user.collectibles = { nameplate };
+    const pngBytes = await png;
+    const webp = await sharp(pngBytes).webp().toBuffer();
+    const waitUntil = vi.fn<(task: Promise<void>) => void>();
+    vi.mocked(getCloudflareContext).mockReturnValue({ env: {}, ctx: { waitUntil } } as ReturnType<
+      typeof getCloudflareContext
+    >);
+    vi.stubEnv("NAMEPLATE_GITHUB_TOKEN", "test-token");
+    vi.spyOn(redis, "hgetBuffer").mockResolvedValueOnce(null).mockResolvedValueOnce(null).mockResolvedValueOnce(webp);
+    const claim = vi.spyOn(redis, "setIfAbsent").mockResolvedValueOnce("OK").mockResolvedValueOnce(null);
+    const fetchImage = mockImageFetch();
+
+    const params = { optimized: false, animatedNameplate: "true" };
+    const first = await renderCard(body, params);
+    const second = await renderCard(body, params);
+    await Promise.all(waitUntil.mock.calls.map(([task]) => task));
+    const cached = await renderCard(body, params);
+
+    expect(first.nameplateCache).toBe("MISS");
+    expect(second.nameplateCache).toBe("MISS");
+    expect(first.svg).toContain(`src="data:image/png;base64,${pngBytes.toString("base64")}" alt="User Nameplate"`);
+    expect(cached.nameplateCache).toBe("HIT");
+    expect(cached.svg.split(`src="data:image/webp;base64,${webp.toString("base64")}"`)).toHaveLength(3);
+    expect(claim).toHaveBeenCalledTimes(2);
+    expect(fetchImage.mock.calls.map(([url]) => url).filter(url => url.endsWith("/dispatches"))).toHaveLength(1);
   });
 
   it("uses placeholder artwork if Spotify's album image is unavailable", async () => {
@@ -119,7 +157,7 @@ describe("card rendering pipeline", () => {
     body.data.listening_to_spotify = true;
     const fetchImage = mockImageFetch("https://example.com/album.png");
 
-    const svg = await renderCard(body, { optimized: false, hideProfile: "true" });
+    const { svg } = await renderCard(body, { optimized: false, hideProfile: "true" });
 
     expect(svg).toMatch(/src="data:image\/webp;base64,[^"]+" alt="Spotify Album Art"[^>]+filter:invert\(100\)/);
     expect(fetchImage.mock.calls.map(([url]) => url)).toEqual([

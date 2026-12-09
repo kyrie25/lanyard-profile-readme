@@ -12,10 +12,10 @@ const renderToStaticMarkupPromise: Promise<RenderToStaticMarkup> = import("react
   module => module.renderToStaticMarkup,
 );
 
-export async function renderCard(body: LanyardTypes.Root, params: CardParameters): Promise<string> {
+export async function renderCard(body: LanyardTypes.Root, params: CardParameters) {
   const config = parseCardParameters(params, body.data);
   const normalized = normalizeCardData(body, config);
-  const assets = await loadCardAssets(normalized, config);
+  const { nameplateCache, ...assets } = await loadCardAssets(normalized, config);
   const flags = getFlags(normalized.data.discord_user.public_flags);
 
   if (normalized.hasNitroIndicators || assets.banner) {
@@ -23,5 +23,8 @@ export async function renderCard(body: LanyardTypes.Root, params: CardParameters
   }
 
   const renderToStaticMarkup = await renderToStaticMarkupPromise;
-  return renderToStaticMarkup(<CardSvg context={{ ...normalized, config, assets, flags }} />);
+  return {
+    svg: renderToStaticMarkup(<CardSvg context={{ ...normalized, config, assets, flags }} />),
+    nameplateCache,
+  };
 }

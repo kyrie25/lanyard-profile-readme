@@ -8,6 +8,7 @@ export type CardParameters = {
   clanbg?: string;
   animated?: string;
   animatedDecoration?: string;
+  animatedNameplate?: string;
   nameplateReflection?: string;
   hideDiscrim?: string;
   hideStatus?: string;
@@ -73,6 +74,7 @@ export interface ParsedCardConfig {
   showDisplayName: boolean;
   showBanner: boolean | "animated";
   hideNameplate: boolean;
+  animatedNameplate: boolean;
   nameplateReflection: NameplateReflectionStyle;
   forceGradient: boolean;
 }
@@ -323,6 +325,13 @@ export const CARD_PARAMETER_INFO = [
     },
   },
   {
+    parameter: "animatedNameplate",
+    type: "boolean",
+    title: "Enable Animated Nameplate",
+    description: "Shows the animated nameplate when its WebP is ready.",
+    displayCondition: options => options.hideProfile !== "true" && options.hideNameplate !== "true",
+  },
+  {
     parameter: "nameplateReflection",
     type: "list",
     title: "Nameplate Reflection",
@@ -501,6 +510,7 @@ export function parseCardParameters(params: CardParameters, data: Data): ParsedC
     showDisplayName,
     showBanner,
     hideNameplate,
+    animatedNameplate: parseBool(params.animatedNameplate),
     nameplateReflection:
       params.nameplateReflection === "water" || params.nameplateReflection === "classic"
         ? params.nameplateReflection
