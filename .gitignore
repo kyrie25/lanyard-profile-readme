@@ -30,9 +30,6 @@ yarn-error.log*
 .env
 .dev.vars*
 
-# vercel
-.vercel
-
 # Cloudflare Workers
 /.open-next/
 .wrangler/
